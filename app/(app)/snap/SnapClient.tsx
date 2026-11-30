@@ -25,6 +25,21 @@ const MODES: { k: ScanMode; label: string; desc: string }[] = [
   { k: "grocery", label: "Grocery scan", desc: "Tick bought items and stock the fridge" }
 ];
 
+/**
+ * What the camera says while it works, and what the button at the end promises.
+ * A receipt is not a meal, and telling someone their receipt is being analysed for
+ * calories is the kind of small wrongness that makes an app feel borrowed.
+ */
+const COPY: Record<ScanMode, { working: string; review: string; save: string }> = {
+  calorie: { working: "Analysing your meal…", review: "AI suggestion · please check", save: "Save to my journal" },
+  journal: { working: "Analysing your meal…", review: "AI suggestion · please check", save: "Save to my journal" },
+  barcode: { working: "Looking that up…", review: "From the food database", save: "Save to my journal" },
+  receipt: { working: "Scanning your receipt…", review: "Read from your receipt · please check", save: "Save this expense" },
+  ingredient: { working: "Reading your groceries…", review: "Spotted in the photo · please check", save: "Put these in my fridge" },
+  grocery: { working: "Reading your shopping…", review: "Spotted in the photo · please check", save: "Stock the fridge" },
+  recipe_finder: { working: "Looking at your ingredients…", review: "Spotted in the photo · please check", save: "Find me recipes" }
+};
+
 /** Global AI camera: pick a mode → take/upload a photo → AI draft → user edits → confirm → shared records. */
 export function SnapClient({ initialMode, initialSlot, date }: { initialMode?: string; initialSlot?: string; date: string }) {
   const router = useRouter();
@@ -218,7 +233,7 @@ export function SnapClient({ initialMode, initialSlot, date }: { initialMode?: s
               />
             ) : (
               <>
-                <div className="thumb" style={{ aspectRatio: "3/4", display: "grid", placeItems: "center", color: "var(--muted)" }}>Photo preview</div>
+                <div className="thumb photo-slot">Photo preview</div>
                 <button className="btn pri" onClick={() => { setErr(""); setCamOpen(true); }}>Open camera</button>
                 <input ref={fileRef} type="file" accept="image/*" className="sr" onChange={(e) => onFile(e.target.files?.[0])} aria-label="Choose a photo" />
                 <button className="btn" onClick={() => fileRef.current?.click()}>Upload a photo</button>
@@ -234,7 +249,7 @@ export function SnapClient({ initialMode, initialSlot, date }: { initialMode?: s
       {step === "analysing" && (
         <section className="card" style={{ display: "flex", gap: 16, alignItems: "center" }}>
           {preview && <img src={preview} alt="Your photo" style={{ width: 160, borderRadius: 12 }} />}
-          <p>Analysing your meal…</p>
+          <p>{COPY[mode].working}</p>
           {err && <p style={{ color: "#a32d2d", fontSize: 13 }}>{err}</p>}
         </section>
       )}
@@ -246,7 +261,7 @@ export function SnapClient({ initialMode, initialSlot, date }: { initialMode?: s
             <button className="btn" onClick={() => { setStep("choose"); setDraft(null); setPreview(null); }}>Retake</button>
           </section>
           <section className="card grow" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <span className="lbl">{draft.ai ? "AI suggestion · please check" : "Fill in the details"}</span>
+            <span className="lbl">{draft.ai ? COPY[mode].review : "Fill in the details"}</span>
             {draft.note && <p className="muted">{draft.note}</p>}
 
             {mode === "calorie" && (
@@ -347,7 +362,7 @@ export function SnapClient({ initialMode, initialSlot, date }: { initialMode?: s
             )}
             {err && <p style={{ color: "#a32d2d", fontSize: 13 }}>{err}</p>}
             <button className="btn pri" onClick={() => (mode === "receipt" ? (setErr(""), setStep("confirm")) : confirm())} disabled={pending}>
-              {mode === "receipt" ? "Review this receipt" : pending ? "Saving…" : "Save to my journal"}
+              {mode === "receipt" ? "Review this receipt" : pending ? "Saving…" : COPY[mode].save}
             </button>
           </section>
         </div>

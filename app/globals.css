@@ -1150,3 +1150,28 @@ p, li, .muted, .input, input, select, textarea, label { font-weight: var(--w-bod
 .item-chip-wrap.warn .item-use { border-color: var(--warn-line); }
 .use-row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
 .use-unit { padding-bottom: 12px; }
+
+/* Two fields side by side that actually fit: a flex item will not shrink below the
+   intrinsic width of the input inside it, which is what pushed Est. price out of its card. */
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.form-row > * { min-width: 0; }
+.field { min-width: 0; }
+.field > .input { width: 100%; }
+
+/* ---------- the camera: portrait in the hand, landscape on a desk ----------
+   A phone is held upright and a plate fills a tall frame. An iPad or a laptop is
+   wider than it is tall, and a receipt on a table is wider still, so past the phone
+   breakpoint the viewfinder and the photo slot turn with the screen. */
+.photo-slot { aspect-ratio: 3 / 4; display: grid; place-items: center; color: var(--muted); }
+
+@media (min-width: 700px) {
+  .camera-stage, .photo-slot { aspect-ratio: 4 / 3; }
+  /* the single-column camera was capped at a phone's width, which left the
+     viewfinder a narrow strip in the middle of a laptop screen */
+  .snap-single { max-width: 620px; }
+  .snap-single > .side-col { max-width: 100%; }
+}
+@media (min-width: 1100px) {
+  .camera-stage, .photo-slot { aspect-ratio: 16 / 10; }
+  .snap-single { max-width: 740px; }
+}

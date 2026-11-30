@@ -31,8 +31,8 @@ export function AddFridgeForm() {
           <option value="frozen">Frozen</option><option value="pantry">Pantry</option><option value="other">Other</option>
         </select>
       </label>
-      <div style={{ display: "flex", gap: 8 }}>
-        <label className="field" style={{ flex: 1 }}>Qty<input className="input" inputMode="decimal" value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} /></label>
+      <div className="form-row">
+        <label className="field">Qty<input className="input" inputMode="decimal" value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} /></label>
         <label className="field" style={{ flex: 1 }}>Unit<input className="input" value={f.unit} onChange={(e) => setF({ ...f, unit: e.target.value })} /></label>
         <label className="field" style={{ flex: 1 }}>Expires in (days)<input className="input" inputMode="numeric" value={f.expires_in_days} onChange={(e) => setF({ ...f, expires_in_days: e.target.value })} /></label>
       </div>
@@ -63,7 +63,7 @@ export function AddShoppingForm() {
       <label className="field">Item<input className="input" value={name} onChange={(e) => { setName(e.target.value); setErr(""); }} /></label>
       <div style={{ display: "flex", gap: 8 }}>
         <label className="field" style={{ flex: 1 }}>Qty<input className="input" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} /></label>
-        <label className="field" style={{ flex: 1 }}>Est. price<input className="input" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} /></label>
+        <label className="field">Est. price<input className="input" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} /></label>
       </div>
       {err && <p style={{ color: "#a32d2d", fontSize: 13 }}>{err}</p>}
       <button className="btn" disabled={pending}>{pending ? "Adding…" : "Add"}</button>
