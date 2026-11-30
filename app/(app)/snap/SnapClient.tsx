@@ -5,7 +5,6 @@ import { useRef, useState, useTransition } from "react";
 import type { ScanDraft, ScanMode, ScanRow } from "@/lib/scan-types";
 import { confirmScanAction, uploadScanPhotoAction } from "../actions";
 import { CameraCapture } from "./CameraCapture";
-import { FoodLookup } from "./FoodLookup";
 
 /** The four meal categories, everywhere a meal is filed. */
 const SLOTS = [
@@ -17,12 +16,7 @@ const SLOTS = [
 
 const MODES: { k: ScanMode; label: string; desc: string }[] = [
   { k: "calorie", label: "Calorie scan", desc: "Identify food and estimate nutrition" },
-  { k: "barcode", label: "Barcode & search", desc: "Look up a packaged food and pick a serving" },
-  { k: "receipt", label: "Receipt scan", desc: "Extract purchase details and expenses" },
-  { k: "ingredient", label: "Ingredient scan", desc: "Identify groceries and update the fridge" },
-  { k: "recipe_finder", label: "AI recipe finder", desc: "Recipes from the ingredients in the photo" },
-  { k: "journal", label: "Food journal", desc: "Photograph a meal for today's journal page" },
-  { k: "grocery", label: "Grocery scan", desc: "Tick bought items and stock the fridge" }
+  { k: "receipt", label: "Receipt scan", desc: "Extract purchase details and expenses" }
 ];
 
 /**
@@ -32,12 +26,7 @@ const MODES: { k: ScanMode; label: string; desc: string }[] = [
  */
 const COPY: Record<ScanMode, { working: string; review: string; save: string }> = {
   calorie: { working: "Analysing your meal…", review: "AI suggestion · please check", save: "Save to my journal" },
-  journal: { working: "Analysing your meal…", review: "AI suggestion · please check", save: "Save to my journal" },
-  barcode: { working: "Looking that up…", review: "From the food database", save: "Save to my journal" },
-  receipt: { working: "Scanning your receipt…", review: "Read from your receipt · please check", save: "Save this expense" },
-  ingredient: { working: "Reading your groceries…", review: "Spotted in the photo · please check", save: "Put these in my fridge" },
-  grocery: { working: "Reading your shopping…", review: "Spotted in the photo · please check", save: "Stock the fridge" },
-  recipe_finder: { working: "Looking at your ingredients…", review: "Spotted in the photo · please check", save: "Find me recipes" }
+  receipt: { working: "Scanning your receipt…", review: "Read from your receipt · please check", save: "Save this expense" }
 };
 
 /** Global AI camera: pick a mode → take/upload a photo → AI draft → user edits → confirm → shared records. */
@@ -53,14 +42,10 @@ export function SnapClient({ initialMode, initialSlot, date }: { initialMode?: s
   // Arriving with ?mode= means the choice is already made (Scan a receipt, Log breakfast …),
   // so go straight to camera / upload / by hand. The list is one click away if it was wrong.
   const [picking, setPicking] = useState(!MODES.some((m) => m.k === initialMode));
-  // Foods picked from the barcode/search panel, before they become a meal draft.
-  const [picked, setPicked] = useState<ScanRow[]>([]);
   const [err, setErr] = useState("");
   const [pending, start] = useTransition();
   const fileRef = useRef<HTMLInputElement>(null);
-  // The calorie camera and the journal camera are both food scans; the journal one
-  // just asks for less, because the model names the food and does the nutrition.
-  const foodMode = mode === "calorie" || mode === "journal";
+  const foodMode = mode === "calorie";
   const suggested = guessSlot();
   // Context-aware order: the mode you came from is first.
   const ordered = [...MODES.filter((m) => m.k === mode), ...MODES.filter((m) => m.k !== mode)];
@@ -124,11 +109,7 @@ export function SnapClient({ initialMode, initialSlot, date }: { initialMode?: s
   }
 
   function manual() {
-    // The journal camera has no food fields of its own — the model fills them in. Typing
-    // a meal out by hand is the calorie camera's job, so hand the person over to it.
-    const m = mode === "journal" ? "calorie" : mode;
-    setMode(m);
-    setDraft({ mode: m, rows: [{ name: "" }], ai: false });
+    setDraft({ mode, rows: [{ name: "" }], ai: false });
     setStep("review");
   }
 
@@ -138,14 +119,12 @@ export function SnapClient({ initialMode, initialSlot, date }: { initialMode?: s
   function confirm() {
     if (!draft) return;
     const rows = draft.rows.filter((r) => r.name.trim());
-    if (!rows.length && mode !== "journal") return setErr("Add at least one item.");
+    if (!rows.length) return setErr("Add at least one item.");
     setErr("");
     start(async () => {
       try {
         const r = await confirmScanAction({
-          // Barcode picks and journal photos are meals like any other; the camera is
-          // only how they were entered.
-          mode: mode === "barcode" || mode === "journal" ? "calorie" : mode,
+          mode,
           photo_path: path,
           // A receipt is filed on the day it was printed, not the day it was scanned.
           date: (mode === "receipt" && draft.date) || date,
@@ -198,33 +177,6 @@ export function SnapClient({ initialMode, initialSlot, date }: { initialMode?: s
               {MODES.find((m) => m.k === mode)?.desc}. <button type="button" className="link-btn" onClick={() => setPicking(true)}>Scan something else</button>
             </p>
           )}
-          {mode === "barcode" ? (
-            <div className="side-col" style={{ gap: 10 }}>
-              <FoodLookup onAdd={(row) => setPicked((p) => [...p, row])} />
-              {picked.length > 0 && (
-                <section className="card" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                  <span className="lbl">{picked.length} added to this meal</span>
-                  {picked.map((p, i) => (
-                    <div className="row" key={i}>
-                      <span style={{ flex: 1 }}>{p.name} <span className="muted">· {p.portion}</span></span>
-                      <strong>{p.kcal} kcal</strong>
-                      <button className="btn sm" onClick={() => setPicked(picked.filter((_, j) => j !== i))} aria-label={`Remove ${p.name}`}>×</button>
-                    </div>
-                  ))}
-                  <button
-                    className="btn pri"
-                    onClick={() => {
-                      setDraft({ mode: "calorie", rows: picked, ai: false });
-                      setMode("calorie");
-                      setStep("review");
-                    }}
-                  >
-                    Review &amp; save
-                  </button>
-                </section>
-              )}
-            </div>
-          ) : (
           <section className="card side-col" style={{ gap: 10 }}>
             {camOpen ? (
               <CameraCapture
@@ -242,7 +194,6 @@ export function SnapClient({ initialMode, initialSlot, date }: { initialMode?: s
             )}
             {err && <p style={{ color: "#a32d2d", fontSize: 13 }}>{err}</p>}
           </section>
-          )}
         </div>
       )}
 
@@ -264,11 +215,8 @@ export function SnapClient({ initialMode, initialSlot, date }: { initialMode?: s
             <span className="lbl">{draft.ai ? COPY[mode].review : "Fill in the details"}</span>
             {draft.note && <p className="muted">{draft.note}</p>}
 
-            {mode === "calorie" && (
+            {foodMode && (
               <label className="field">Meal name<input className="input" value={draft.title ?? ""} onChange={(e) => setDraft({ ...draft, title: e.target.value })} /></label>
-            )}
-            {mode === "journal" && draft.title && (
-              <p className="recognised">Recognised: <strong>{draft.title}</strong></p>
             )}
             {foodMode && (
               <fieldset className="slot-pick">
@@ -305,10 +253,10 @@ export function SnapClient({ initialMode, initialSlot, date }: { initialMode?: s
               </div>
             )}
 
-            {mode !== "journal" && mode !== "calorie" && draft.rows.map((r, i) => (
+            {mode === "receipt" && draft.rows.map((r, i) => (
               <div key={i} className="row" style={{ flexWrap: "wrap" }}>
                 <input className="input" style={{ flex: "2 1 140px" }} placeholder="Item" value={r.name} onChange={(e) => setRow(i, { name: e.target.value })} aria-label="Item name" />
-                {(mode === "receipt" || mode === "ingredient" || mode === "grocery") && <>
+                {mode === "receipt" && <>
                   <input className="input" style={{ width: 64 }} placeholder="Qty" inputMode="decimal" value={r.qty ?? ""} onChange={(e) => setRow(i, { qty: n(e.target.value) })} aria-label="Quantity" />
                   <select className="input" value={r.fridge_category ?? ""} onChange={(e) => setRow(i, { fridge_category: (e.target.value || undefined) as ScanRow["fridge_category"] })} aria-label="Shelf">
                     <option value="">{mode === "receipt" ? "Not for fridge" : "Shelf"}</option>
@@ -324,16 +272,14 @@ export function SnapClient({ initialMode, initialSlot, date }: { initialMode?: s
             {foodMode && draft.rows.map((r, i) => (
               <div key={i} className="item-card">
                 <div className="item-head">
-                  {mode === "journal"
-                    ? <strong style={{ flex: "2 1 160px" }}>{r.name || "Unnamed item"}</strong>
-                    : <input className="input" style={{ flex: "2 1 160px" }} placeholder="Food" value={r.name} onChange={(e) => setRow(i, { name: e.target.value })} aria-label={`Food ${i + 1}`} />}
+                  <input className="input" style={{ flex: "2 1 160px" }} placeholder="Food" value={r.name} onChange={(e) => setRow(i, { name: e.target.value })} aria-label={`Food ${i + 1}`} />
                   <input className="input" style={{ flex: "1 1 110px" }} placeholder="Portion" value={r.portion ?? ""} onChange={(e) => setRow(i, { portion: e.target.value })} aria-label={`Portion of ${r.name || "item " + (i + 1)}`} />
                   <input className="input" style={{ width: 86 }} placeholder="grams" inputMode="numeric" value={r.grams ?? ""} onChange={(e) => setRow(i, { grams: n(e.target.value) })} aria-label={`Grams of ${r.name || "item " + (i + 1)}`} />
                   {r.source === "db" && <span className="chip">from food database</span>}
                   {r.unsure && <span className="chip warn">unsure</span>}
                   <button className="btn sm" onClick={() => setDraft({ ...draft, rows: draft.rows.filter((_, j) => j !== i) })} aria-label={`Remove ${r.name || "item " + (i + 1)}`}>×</button>
                 </div>
-                <div className="item-macros" hidden={mode === "journal"}>
+                <div className="item-macros">
                   <label className="field"><span className="lbl">kcal</span><input className="input" inputMode="numeric" value={r.kcal ?? ""} onChange={(e) => setRow(i, { kcal: n(e.target.value) })} /></label>
                   <label className="field"><span className="lbl">protein g</span><input className="input" inputMode="decimal" value={r.protein_g ?? ""} onChange={(e) => setRow(i, { protein_g: n(e.target.value) })} /></label>
                   <label className="field"><span className="lbl">carbs g</span><input className="input" inputMode="decimal" value={r.carbs_g ?? ""} onChange={(e) => setRow(i, { carbs_g: n(e.target.value) })} /></label>
@@ -342,7 +288,7 @@ export function SnapClient({ initialMode, initialSlot, date }: { initialMode?: s
                 {r.ingredients?.length ? <p className="muted" style={{ fontSize: 12 }}>Ingredients: {r.ingredients.join(", ")}</p> : null}
               </div>
             ))}
-            {mode !== "journal" && <button className="btn sm" style={{ alignSelf: "flex-start" }} onClick={() => setDraft({ ...draft, rows: [...draft.rows, { name: "" }] })}>+ Add something it missed</button>}
+            {<button className="btn sm" style={{ alignSelf: "flex-start" }} onClick={() => setDraft({ ...draft, rows: [...draft.rows, { name: "" }] })}>+ Add something it missed</button>}
             {foodMode && (
               <div className="totals" aria-live="polite">
                 <strong>Total ≈ {totals.kcal} kcal</strong>

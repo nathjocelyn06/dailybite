@@ -218,7 +218,7 @@ export async function scannerAction(ingredients: string[], useFridge: boolean) {
 
 /** AI camera confirm step: the user has checked/edited the draft; now write the shared records. */
 export async function confirmScanAction(input: {
-  mode: "calorie" | "receipt" | "ingredient" | "recipe_finder" | "journal" | "grocery";
+  mode: "calorie" | "receipt";
   photo_path?: string;
   date?: string;
   slot?: string;
@@ -298,32 +298,6 @@ export async function confirmScanAction(input: {
       }));
       all();
       return { redirect: r.pending_fridge_items.length ? "/fridge" : `/budget?expense=${r.expense.id}` };
-    }
-    case "ingredient":
-    case "grocery": {
-      await addFridgeItems(
-        db,
-        rows.map((x) => FridgeItemInput.parse({ name: x.name, category: x.fridge_category || "other", qty: num(x.qty) ?? 1, unit: x.unit || "pcs", expires_in_days: num(x.expires_in_days) })),
-        { status: "stocked" }
-      );
-      if (input.mode === "grocery") {
-        const { listShopping } = await import("@/lib/services/shopping");
-        const open = await listShopping(db, false);
-        const names = rows.map((r) => r.name.toLowerCase());
-        const hit = open.filter((o) => names.some((n) => n.includes(o.name.toLowerCase()) || o.name.toLowerCase().includes(n))).map((o) => o.id);
-        await setBought(db, hit, true);
-      }
-      all();
-      return { redirect: "/fridge" };
-    }
-    case "recipe_finder":
-      return { redirect: `/recipes?tab=scanner&ingredients=${encodeURIComponent(rows.map((r) => r.name).join(", "))}` };
-    case "journal": {
-      const { dayKey } = await import("@/lib/dates");
-      const date = input.date || dayKey(new Date(), db.tz);
-      await addElement(db, date, ElementInput.parse({ kind: "photo", photo_path: input.photo_path ?? null, text: input.title ?? null, x: 8, y: 60, w: 36 }));
-      all();
-      return { redirect: `/journal?date=${date}` };
     }
   }
 }

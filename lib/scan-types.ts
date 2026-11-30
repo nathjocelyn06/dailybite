@@ -1,4 +1,5 @@
-export type ScanMode = "calorie" | "barcode" | "receipt" | "ingredient" | "recipe_finder" | "journal" | "grocery";
+/** Two jobs: what you ate, and what you paid. */
+export type ScanMode = "calorie" | "receipt";
 
 export type ScanRow = {
   name: string;

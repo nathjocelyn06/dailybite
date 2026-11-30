@@ -223,7 +223,6 @@ function Scanner({ initial }: { initial: string }) {
     <div className="split">
       <section className="card side-col" aria-label="Ingredients" style={{ gap: 12 }}>
         <h2 className="h2">1 · What do you have?</h2>
-        <Link className="btn pri" href="/snap?mode=recipe_finder">Take or upload a photo</Link>
         <label className="field">
           Or type ingredients (comma separated)
           <textarea className="input" value={text} onChange={(e) => { setText(e.target.value); setErr(""); }} placeholder="eggs, spinach, rice" />
