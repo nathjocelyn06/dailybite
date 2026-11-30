@@ -61,8 +61,8 @@ export function AddShoppingForm() {
   return (
     <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <label className="field">Item<input className="input" value={name} onChange={(e) => { setName(e.target.value); setErr(""); }} /></label>
-      <div style={{ display: "flex", gap: 8 }}>
-        <label className="field" style={{ flex: 1 }}>Qty<input className="input" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} /></label>
+      <div className="form-row">
+        <label className="field">Qty<input className="input" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} /></label>
         <label className="field">Est. price<input className="input" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} /></label>
       </div>
       {err && <p style={{ color: "#a32d2d", fontSize: 13 }}>{err}</p>}
