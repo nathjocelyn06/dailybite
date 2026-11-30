@@ -6,7 +6,9 @@ export const metadata: Metadata = {
   description: "Your food journal, fridge and wellness companion",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "DailyBite", statusBarStyle: "default" },
-  icons: { icon: "/icons/icon-192.png", apple: "/icons/icon-192.png" }
+  // ?v=2 because a browser caches a favicon by url and will happily show the one it
+  // fetched weeks ago; the query changes the url without moving the file.
+  icons: { icon: "/icons/icon-192.png?v=2", apple: "/icons/icon-192.png?v=2" }
 };
 
 export const viewport: Viewport = {
