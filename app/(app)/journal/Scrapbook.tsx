@@ -104,6 +104,12 @@ export function Scrapbook({
     /** the element's own size in pixels, so dragging can stop at the edge of the page */
     ew: number;
     eh: number;
+    /** the binding down the middle, in page pixels, or null on a phone where there is none */
+    gl: number | null;
+    gr: number;
+    /** a tilted element's painted box is wider than the box it is positioned by */
+    offX: number;
+    offY: number;
   } | null>(null);
   const timers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
@@ -249,9 +255,20 @@ export function Scrapbook({
       cy = box.top + box.height / 2;
       a0 = (Math.atan2(e.clientY - cy, e.clientX - cx) * 180) / Math.PI - el.rot;
     }
+    // The rings and the spine run down the fold. Nothing should be laid across them,
+    // so the band they occupy is measured from the page itself — which also means
+    // the rule disappears on a phone, where the book is one page and has no fold.
+    const gutter = pageRef.current?.closest(".book-spread")?.querySelector(".book-gutter");
+    const g = gutter?.getBoundingClientRect();
+    const hasGutter = !!g && g.width > 0;
+
     drag.current = {
       id: el.id, mode, dx: pos.xPct - el.x, dy: pos.yPx - el.y, cx, cy, a0,
-      ew: box?.width ?? 0, eh: box?.height ?? 0
+      ew: box?.width ?? 0, eh: box?.height ?? 0,
+      gl: hasGutter ? g!.left - pos.box.left : null,
+      gr: hasGutter ? g!.right - pos.box.left : 0,
+      offX: box ? box.left - pos.box.left - (el.x / 100) * pos.box.width : 0,
+      offY: box ? box.top - pos.box.top - el.y : 0
     };
   }
 
@@ -269,15 +286,32 @@ export function Scrapbook({
       // Stop at the paper. The page is the whole spread, and an element is placed by
       // its top-left corner, so the limit is the page less the element's own size —
       // otherwise a polaroid dragged downwards hangs off the bottom of the book.
-      const maxX = Math.max(0, 100 - (d.ew / pos.box.width) * 100);
-      const maxY = Math.max(0, pos.box.height - d.eh);
-      patch(el.id, {
-        x: Math.min(maxX, clampX(pos.xPct - d.dx)),
-        y: Math.min(maxY, clampY(pos.yPx - d.dy))
-      });
+      // Everything below is reckoned on the painted box, which for a tilted element
+      // is wider and taller than the box it is positioned by; offX/offY bridge the two.
+      const W = pos.box.width;
+      let seenX = ((pos.xPct - d.dx) / 100) * W + d.offX;   // where the painted left edge wants to be
+      let seenY = pos.yPx - d.dy + d.offY;
+
+      seenX = Math.min(Math.max(0, seenX), Math.max(0, W - d.ew));
+      seenY = Math.min(Math.max(0, seenY), Math.max(0, pos.box.height - d.eh));
+
+      // Keep it off the binding: an element belongs to one page or the other, and it
+      // goes to whichever side it is mostly on.
+      if (d.gl !== null && d.ew > 0 && seenX < d.gr && seenX + d.ew > d.gl) {
+        const toLeftPage = seenX + d.ew / 2 < (d.gl + d.gr) / 2;
+        const placed = toLeftPage ? d.gl - d.ew : d.gr;
+        seenX = Math.min(Math.max(0, placed), Math.max(0, W - d.ew));
+      }
+
+      patch(el.id, { x: clampX(((seenX - d.offX) / W) * 100), y: Math.max(0, seenY - d.offY) });
     } else if (d.mode === "resize") {
-      // and it cannot be widened off the right-hand edge either
-      patch(el.id, { w: Math.min(90, 100 - el.x, Math.max(6, pos.xPct - el.x)) });
+      // and it cannot be widened off the right-hand edge, or across the binding
+      let max = Math.min(90, 100 - el.x);
+      if (d.gl !== null) {
+        const leftPct = (d.gl / pos.box.width) * 100;
+        if (el.x < leftPct) max = Math.min(max, leftPct - el.x);
+      }
+      patch(el.id, { w: Math.min(max, Math.max(6, pos.xPct - el.x)) });
     } else {
       if (!d.cx && !d.cy) return;
       let deg = (Math.atan2(e.clientY - d.cy, e.clientX - d.cx) * 180) / Math.PI - d.a0;
