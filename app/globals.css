@@ -451,7 +451,9 @@ textarea.input { padding: 10px 12px; min-height: 80px; }
 .scrap-sep { width: 1px; height: 24px; background: var(--line); }
 .scrap-select { width: auto; min-height: 36px; padding: 4px 8px; font-size: 13px; }
 .scrap-page {
-  position: relative; min-height: 420px; border-radius: 10px; touch-action: none;
+  /* The draggable page is the whole spread, not a 420px band at the top of it:
+     anything less and half the book is out of reach of a photo. */
+  position: relative; flex: 1; min-height: 420px; border-radius: 10px; touch-action: none;
   border: 1px dashed transparent;
 }
 .scrap-page.is-editing { border-color: var(--grid); background: rgba(255, 255, 255, 0.35); }
@@ -925,7 +927,7 @@ p, li, .muted, .input, input, select, textarea, label { font-weight: var(--w-bod
 
 .book-spread {
   position: relative; z-index: 1; min-height: min(72vh, 680px); border-radius: 8px;
-  padding: clamp(18px, 2vw, 30px);
+  padding: clamp(18px, 2vw, 30px); display: flex; flex-direction: column;
   /* warm paper, with the gutter darkening where the sheet curves into the fold */
   background:
     radial-gradient(60% 100% at 50% 50%, rgba(120, 90, 50, 0.1), rgba(120, 90, 50, 0) 70%),
@@ -970,8 +972,8 @@ p, li, .muted, .input, input, select, textarea, label { font-weight: var(--w-bod
 }
 .ring-art { display: block; width: 44px; height: 24px; filter: drop-shadow(0 1px 1px rgba(90, 60, 30, 0.4)); }
 
-.journal-sheet { position: relative; }
-.journal-canvas { display: flex; flex-direction: column; gap: 8px; }
+.journal-sheet { position: relative; flex: 1; display: flex; flex-direction: column; }
+.journal-canvas { flex: 1; display: flex; flex-direction: column; gap: 8px; }
 .scrap-title { font-size: 26px; font-weight: var(--w-title); margin: 0 0 4px; }
 
 /* two wide actions under the book */
