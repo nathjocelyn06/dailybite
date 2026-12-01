@@ -92,8 +92,6 @@ export function Scrapbook({
   const [, start] = useTransition();
 
   const pageRef = useRef<HTMLDivElement>(null);
-  /** the rendered node for each element, so its real size can be measured */
-  const nodes = useRef<Map<string, HTMLDivElement>>(new Map());
   const drag = useRef<{
     id: string;
     mode: "move" | "resize" | "rotate";
@@ -114,30 +112,6 @@ export function Scrapbook({
     return () => map.forEach((t) => clearTimeout(t));
   }, []);
 
-  /**
-   * Bring anything that is already hanging off the page back onto it.
-   *
-   * Dragging is bounded now, but pages saved before it was could have a polaroid
-   * halfway off the bottom of the book. This runs once the page has a measured size
-   * and only touches elements that are genuinely outside, so a tidy page is left
-   * exactly as it is.
-   */
-  const tidied = useRef(false);
-  useEffect(() => {
-    if (tidied.current || !els.length) return;
-    const page = pageRef.current?.getBoundingClientRect();
-    if (!page || !page.height) return;
-    tidied.current = true;
-    for (const el of els) {
-      const node = nodes.current.get(el.id)?.getBoundingClientRect();
-      if (!node) continue;
-      const maxX = Math.max(0, 100 - (node.width / page.width) * 100);
-      const maxY = Math.max(0, page.height - node.height);
-      const x = Math.min(maxX, Math.max(0, el.x));
-      const y = Math.min(maxY, Math.max(0, el.y));
-      if (Math.abs(x - el.x) > 0.5 || Math.abs(y - el.y) > 1) patch(el.id, { x, y });
-    }
-  }, [els]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const mealById = new Map(meals.map((m) => [m.id, m]));
 
@@ -390,7 +364,6 @@ export function Scrapbook({
           return (
             <div
               key={el.id}
-              ref={(n) => { if (n) nodes.current.set(el.id, n); else nodes.current.delete(el.id); }}
               className={`scrap-el scrap-${el.kind} ${note ? "scrap-postit" : ""} ${isSel ? "is-selected" : ""}`}
               style={{
                 left: `${el.x}%`,
