@@ -92,6 +92,8 @@ export function Scrapbook({
   const [, start] = useTransition();
 
   const pageRef = useRef<HTMLDivElement>(null);
+  /** the rendered node for each element, so its real size can be measured */
+  const nodes = useRef<Map<string, HTMLDivElement>>(new Map());
   const drag = useRef<{
     id: string;
     mode: "move" | "resize" | "rotate";
@@ -101,6 +103,9 @@ export function Scrapbook({
     cx: number;
     cy: number;
     a0: number;
+    /** the element's own size in pixels, so dragging can stop at the edge of the page */
+    ew: number;
+    eh: number;
   } | null>(null);
   const timers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
@@ -108,6 +113,31 @@ export function Scrapbook({
     const map = timers.current;
     return () => map.forEach((t) => clearTimeout(t));
   }, []);
+
+  /**
+   * Bring anything that is already hanging off the page back onto it.
+   *
+   * Dragging is bounded now, but pages saved before it was could have a polaroid
+   * halfway off the bottom of the book. This runs once the page has a measured size
+   * and only touches elements that are genuinely outside, so a tidy page is left
+   * exactly as it is.
+   */
+  const tidied = useRef(false);
+  useEffect(() => {
+    if (tidied.current || !els.length) return;
+    const page = pageRef.current?.getBoundingClientRect();
+    if (!page || !page.height) return;
+    tidied.current = true;
+    for (const el of els) {
+      const node = nodes.current.get(el.id)?.getBoundingClientRect();
+      if (!node) continue;
+      const maxX = Math.max(0, 100 - (node.width / page.width) * 100);
+      const maxY = Math.max(0, page.height - node.height);
+      const x = Math.min(maxX, Math.max(0, el.x));
+      const y = Math.min(maxY, Math.max(0, el.y));
+      if (Math.abs(x - el.x) > 0.5 || Math.abs(y - el.y) > 1) patch(el.id, { x, y });
+    }
+  }, [els]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const mealById = new Map(meals.map((m) => [m.id, m]));
 
@@ -239,15 +269,16 @@ export function Scrapbook({
     let cx = 0;
     let cy = 0;
     let a0 = 0;
-    if (mode === "rotate") {
-      const box = (e.currentTarget as HTMLElement).closest(".scrap-el")?.getBoundingClientRect();
-      if (box) {
-        cx = box.left + box.width / 2;
-        cy = box.top + box.height / 2;
-        a0 = (Math.atan2(e.clientY - cy, e.clientX - cx) * 180) / Math.PI - el.rot;
-      }
+    const box = (e.currentTarget as HTMLElement).closest(".scrap-el")?.getBoundingClientRect();
+    if (mode === "rotate" && box) {
+      cx = box.left + box.width / 2;
+      cy = box.top + box.height / 2;
+      a0 = (Math.atan2(e.clientY - cy, e.clientX - cx) * 180) / Math.PI - el.rot;
     }
-    drag.current = { id: el.id, mode, dx: pos.xPct - el.x, dy: pos.yPx - el.y, cx, cy, a0 };
+    drag.current = {
+      id: el.id, mode, dx: pos.xPct - el.x, dy: pos.yPx - el.y, cx, cy, a0,
+      ew: box?.width ?? 0, eh: box?.height ?? 0
+    };
   }
 
   function onPageMove(e: React.PointerEvent) {
@@ -261,9 +292,18 @@ export function Scrapbook({
     if (!el) return;
 
     if (d.mode === "move") {
-      patch(el.id, { x: clampX(pos.xPct - d.dx), y: clampY(pos.yPx - d.dy) });
+      // Stop at the paper. The page is the whole spread, and an element is placed by
+      // its top-left corner, so the limit is the page less the element's own size —
+      // otherwise a polaroid dragged downwards hangs off the bottom of the book.
+      const maxX = Math.max(0, 100 - (d.ew / pos.box.width) * 100);
+      const maxY = Math.max(0, pos.box.height - d.eh);
+      patch(el.id, {
+        x: Math.min(maxX, clampX(pos.xPct - d.dx)),
+        y: Math.min(maxY, clampY(pos.yPx - d.dy))
+      });
     } else if (d.mode === "resize") {
-      patch(el.id, { w: Math.min(90, Math.max(6, pos.xPct - el.x)) });
+      // and it cannot be widened off the right-hand edge either
+      patch(el.id, { w: Math.min(90, 100 - el.x, Math.max(6, pos.xPct - el.x)) });
     } else {
       if (!d.cx && !d.cy) return;
       let deg = (Math.atan2(e.clientY - d.cy, e.clientX - d.cx) * 180) / Math.PI - d.a0;
@@ -350,6 +390,7 @@ export function Scrapbook({
           return (
             <div
               key={el.id}
+              ref={(n) => { if (n) nodes.current.set(el.id, n); else nodes.current.delete(el.id); }}
               className={`scrap-el scrap-${el.kind} ${note ? "scrap-postit" : ""} ${isSel ? "is-selected" : ""}`}
               style={{
                 left: `${el.x}%`,
